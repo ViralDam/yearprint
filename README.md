@@ -67,6 +67,7 @@ A fresh database has no editions, so the site shows its "No edition on the stand
 | `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                                          |
 | `pnpm test`                    | Unit tests (Vitest) for the game rules                                          |
 | `pnpm test:e2e`                | Playwright end-to-end tests (plays today's edition as a guest on the project)   |
+| `E2E_BASE_URL=… pnpm test:e2e` | The same tests against a deployed site, such as an Amplify preview              |
 | `pnpm db:link`                 | Link a hosted Supabase project                                                  |
 | `pnpm db:push`                 | Apply `supabase/migrations` to the linked project                               |
 | `pnpm db:types`                | Regenerate `src/lib/supabase/database.types.ts`                                 |
