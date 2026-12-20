@@ -11,7 +11,7 @@ export function supabaseEnv() {
     throw new Error(
       "Supabase is not configured: set NEXT_PUBLIC_SUPABASE_URL and " +
         "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local for local dev, or in your " +
-        "host's environment variables (e.g. Netlify) for deploys. They are inlined at " +
+        "host's environment variables (`aws amplifygen3 var set`) for deploys. They are inlined at " +
         "build time, so redeploy after setting them.",
     );
   }

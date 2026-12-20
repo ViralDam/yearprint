@@ -1,0 +1,12 @@
+{
+  "name": "yearprint",
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "pnpm build:amplify",
+    "output_directory": ".amplify"
+  },
+  "env": {
+    "production": {},
+    "preview": {}
+  }
+}

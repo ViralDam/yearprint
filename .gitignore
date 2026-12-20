@@ -37,6 +37,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# amplify (build output of `pnpm build:amplify`)
+/.amplify/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

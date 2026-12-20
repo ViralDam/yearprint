@@ -5,3 +5,6 @@ supabase/.temp
 src/lib/supabase/database.types.ts
 test-results
 playwright-report
+.amplify
+# Read by the AWS CLI as strict JSON: Prettier would add trailing commas.
+amplify.jsonc
