@@ -30,7 +30,8 @@ async function loadCurrentEdition(utcDate: string): Promise<EditionPayload | nul
   const { data, error } = await backend().rpc("get_edition");
   if (error) throw new Error(`get_edition failed: ${error.message}`);
   // Don't hold on to empty stands: the first edition should show right away.
-  cacheLife(data ? "minutes" : "seconds");
+  if (data) cacheLife("minutes");
+  else cacheLife("seconds");
   return data as unknown as EditionPayload | null;
 }
 
