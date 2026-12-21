@@ -42,7 +42,7 @@ You need Docker and the [AWS CLI](https://docs.aws.amazon.com/cli/latest/usergui
    pnpm db:seed
    ```
 
-Without an edition the site shows its "No edition on the stands" page. To write your own, look at `seed.sql`: an edition is one row in `game.editions`, its answer, its sections and their items. Password emails go to the mail catcher whose address `aws amplifygen3 local run` prints.
+Without an edition the site shows its "No edition on the stands" page. To write your own, look at `seed.sql`: an edition is one row in `game.editions`, its answer, its sections and their items. Password emails go to the mail catcher whose address `aws amplifygen3 local run` prints. To start over with an empty database, use `aws amplifygen3 local destroy`, not `local reset`, which only clears the `public` schema.
 
 ## Scripts
 

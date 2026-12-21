@@ -25,11 +25,12 @@ export async function getCurrentEdition(): Promise<EditionPayload | null> {
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function loadCurrentEdition(utcDate: string): Promise<EditionPayload | null> {
   "use cache";
-  cacheLife("minutes");
   cacheTag("edition");
 
   const { data, error } = await backend().rpc("get_edition");
   if (error) throw new Error(`get_edition failed: ${error.message}`);
+  // Don't hold on to empty stands: the first edition should show right away.
+  cacheLife(data ? "minutes" : "seconds");
   return data as unknown as EditionPayload | null;
 }
 
