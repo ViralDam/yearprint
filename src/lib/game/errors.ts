@@ -1,4 +1,4 @@
-// Error codes raised by the game functions (see the migration) plus a few
+// Error codes raised by the game functions (migrations/*_game.sql) plus a few
 // app-side ones, with the copy shown to players.
 
 export const GAME_ERRORS = {
@@ -9,7 +9,6 @@ export const GAME_ERRORS = {
   section_not_found: "That section isn't in this edition.",
   year_out_of_range: "Pick a year between 1960 and 2020.",
   already_guessed: "You've already sent that year to press.",
-  guest_play_unavailable: "Guest play isn't available right now. Sign in to play.",
   invalid_input: "That request didn't make sense to the printers.",
   unknown: "The presses jammed. Please try again.",
 } as const;
@@ -23,11 +22,9 @@ export function fail(error: GameErrorCode): { ok: false; error: GameErrorCode; m
   return { ok: false, error, message: GAME_ERRORS[error] };
 }
 
-/** Maps a PostgREST/Auth error to one of our codes. */
+/** Maps an error from the database's API to one of our codes. */
 export function toGameError(error: { message?: string; code?: string } | null): GameErrorCode {
   const message = error?.message ?? "";
   if (message in GAME_ERRORS) return message as GameErrorCode;
-  // 42501: insufficient_privilege (e.g. calling a game function while signed out).
-  if (error?.code === "42501" || error?.code === "28000") return "not_authenticated";
   return "unknown";
 }

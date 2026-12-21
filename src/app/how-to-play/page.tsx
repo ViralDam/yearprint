@@ -129,7 +129,7 @@ type CostRow = { name: string; cost: number; description: string };
 /** The current edition's sections and prices. */
 async function CurrentSectionsGuide() {
   const current = await getCurrentEdition();
-  const sections = current?.payload.sections.length ? current.payload.sections : DEFAULT_SECTIONS;
+  const sections = current?.sections.length ? current.sections : DEFAULT_SECTIONS;
   return <SectionsGuide sections={sections} />;
 }
 

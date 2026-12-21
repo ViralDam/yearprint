@@ -1,7 +1,8 @@
 "use server";
 
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { getOrCreatePlayer, getPlayer } from "@/lib/auth/player";
+import { backend } from "@/lib/backend/client";
 import { fail, toGameError, type ActionResult } from "./errors";
 import { MAX_YEAR, MIN_YEAR } from "./rules";
 import type {
@@ -20,23 +21,14 @@ const playId = z.uuid();
 const slug = z.string().regex(/^[a-z0-9-]{1,40}$/);
 const year = z.number().int().min(MIN_YEAR).max(MAX_YEAR);
 
-type Supabase = Awaited<ReturnType<typeof createClient>>;
-
-/** Guests play as Supabase anonymous users; sign one in on first action. */
-async function ensureSession(supabase: Supabase): Promise<boolean> {
-  const { data } = await supabase.auth.getClaims();
-  if (data?.claims) return true;
-  const { error } = await supabase.auth.signInAnonymously();
-  return !error;
-}
-
-/** Starts or resumes the player's single play of an edition. */
+/** Starts or resumes the player's single play of an edition. New visitors become guests. */
 export async function startPlay(id: string): Promise<ActionResult<PlayState>> {
   if (!editionId.safeParse(id).success) return fail("invalid_input");
-  const supabase = await createClient();
-  if (!(await ensureSession(supabase))) return fail("guest_play_unavailable");
-
-  const { data, error } = await supabase.rpc("start_play", { p_edition_id: id });
+  const player = await getOrCreatePlayer();
+  const { data, error } = await backend().rpc("start_play", {
+    p_player_id: player.id,
+    p_edition_id: id,
+  });
   if (error) return fail(toGameError(error));
   return { ok: true, data: data as unknown as PlayState };
 }
@@ -49,8 +41,10 @@ export async function unfoldSection(
   if (!playId.safeParse(play).success || !slug.safeParse(section).success) {
     return fail("invalid_input");
   }
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("unfold_section", {
+  const player = await getPlayer();
+  if (!player) return fail("not_authenticated");
+  const { data, error } = await backend().rpc("unfold_section", {
+    p_player_id: player.id,
     p_play_id: play,
     p_slug: section,
   });
@@ -65,8 +59,10 @@ export async function submitGuess(
 ): Promise<ActionResult<GuessResponse>> {
   if (!playId.safeParse(play).success) return fail("invalid_input");
   if (!year.safeParse(guess).success) return fail("year_out_of_range");
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("submit_guess", {
+  const player = await getPlayer();
+  if (!player) return fail("not_authenticated");
+  const { data, error } = await backend().rpc("submit_guess", {
+    p_player_id: player.id,
     p_play_id: play,
     p_year: guess,
   });
@@ -88,15 +84,16 @@ export interface ResultsExtras {
  */
 export async function loadResultsExtras(id: string): Promise<ActionResult<ResultsExtras>> {
   if (!editionId.safeParse(id).success) return fail("invalid_input");
-  const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims) return { ok: true, data: { board: null, stats: null, streak: null } };
-  const isAccount = claims.claims.is_anonymous !== true;
+  const player = await getPlayer();
+  if (!player) return { ok: true, data: { board: null, stats: null, streak: null } };
 
+  const me = { p_player_id: player.id };
   const [streak, board, stats] = await Promise.all([
-    supabase.rpc("get_my_streak"),
-    isAccount ? supabase.rpc("get_leaderboard", { p_edition_id: id, p_limit: 20 }) : null,
-    isAccount ? supabase.rpc("get_my_stats") : null,
+    backend().rpc("get_streak", me),
+    player.isGuest
+      ? null
+      : backend().rpc("get_leaderboard", { ...me, p_edition_id: id, p_limit: 20 }),
+    player.isGuest ? null : backend().rpc("get_stats", me),
   ]);
   if (streak.error) return fail(toGameError(streak.error));
   if (board?.error) return fail(toGameError(board.error));

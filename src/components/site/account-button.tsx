@@ -6,7 +6,8 @@ const buttonClass =
 
 /** Header account button: "Sign in" for guests, the player's name otherwise. */
 export async function AccountButton() {
-  const viewer = await getViewer();
+  // A failed lookup shows "Sign in" rather than taking every page down.
+  const viewer = await getViewer().catch(() => null);
   if (!viewer || viewer.isGuest) {
     return (
       <Link href="/signin" className={buttonClass}>

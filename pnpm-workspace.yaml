@@ -16,6 +16,7 @@ minimumReleaseAgeExclude:
   - eslint-config-next@16.4.6
   - next@16.4.6
 
-# Amplify's Next.js adapter can't package the proxy (src/proxy.ts) from pnpm's
-# linked store, so install a flat node_modules like npm's.
+# Amplify's Next.js adapter can't be sure to package dependencies that stay
+# external (such as @aws-sdk/client-s3) from pnpm's linked store, so install a
+# flat node_modules like npm's.
 nodeLinker: hoisted

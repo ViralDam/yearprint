@@ -1,4 +1,4 @@
-// Game rules. The server (supabase/migrations/*_game_functions.sql) is the
+// Game rules. The server (migrations/*_game.sql) is the
 // authority; this module mirrors it for display (breakdowns, share text) and
 // for tests. Keep the two in sync.
 

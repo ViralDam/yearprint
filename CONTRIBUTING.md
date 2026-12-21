@@ -10,17 +10,17 @@ Thanks for taking a look. Bug reports, ideas and pull requests are all welcome.
 
 ## Development
 
-Follow "Running it yourself" in the [README](README.md) to get a local site against your own Supabase project.
+Follow "Running it yourself" in the [README](README.md) to get a local site with its own database and a sample edition.
 
 Before you open a pull request, run:
 
 ```bash
-pnpm lint && pnpm format:check && pnpm typecheck && pnpm test
+pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm db:test
 ```
 
-CI runs the same checks on every pull request.
+CI runs the same checks on every pull request, and plays the sample edition in a browser.
 
-- **Schema changes:** add a new file under `supabase/migrations/`. Don't edit an existing migration. Regenerate `src/lib/supabase/database.types.ts` with `pnpm db:types`, and cover new game functions in `supabase/tests/`.
+- **Schema changes:** add a new file with `aws amplifygen3 local migration create --description "…"`. Don't edit an existing migration. Regenerate `src/lib/backend/database.types.ts` with `pnpm db:types`, and cover new game functions in `tests/db/`. New functions need the same access as the others: callable by `service_role` only.
 - **Game rules:** `src/lib/game/rules.ts` mirrors the scoring in the SQL functions. Change both together and keep the unit tests passing.
 - **Keep the server authoritative.** The client must never receive the answer, the reveal notes or an unpaid section before the game ends.
 
