@@ -105,11 +105,17 @@ begin
   assert public.link_account(alice, null, guest) = 0, 'linking the same guest again moves nothing';
 
   -- Deleting the account, as the sign-in service does, takes everything with it --------------
+  -- A finished play matters here: deleting one also refreshes the streak.
+  perform set_config('role', 'postgres', true);
+  update game.plays set finished = true, finished_at = now()
+    where player_id = alice and edition_id = ed_b;
+  assert exists (select 1 from game.streaks where player_id = alice), 'alice has a streak';
   perform set_config('role', 'amplify_auth', true);
   delete from auth."user" where id = alice;
   perform set_config('role', 'service_role', true);
   assert not exists (select 1 from game.players where id = alice), 'a deleted account leaves no player';
   assert not exists (select 1 from game.plays where player_id = alice), 'a deleted account leaves no plays';
+  assert not exists (select 1 from game.streaks where player_id = alice), 'a deleted account leaves no streak';
 
   raise notice 'ALL ACCOUNT TESTS PASSED';
 end

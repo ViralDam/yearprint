@@ -28,7 +28,10 @@ begin
       assert not has_function_privilege(r, f.oid, 'execute'), r || ' can execute ' || f.name;
     end loop;
     assert has_function_privilege('service_role', f.oid, 'execute'), 'the server cannot execute ' || f.name;
-    assert not f.prosecdef, f.name || ' is security definer';
+    -- Only the streak trigger runs as its owner, which nobody can call directly
+    -- (see migrations/20261221230000_delete_accounts.sql).
+    assert f.prosecdef = (f.name = 'game.on_play_changed()'),
+      f.name || ' should' || case when f.prosecdef then ' not' else '' end || ' be security definer';
     assert f.proconfig @> array['search_path=""'], f.name || ' has no fixed search_path';
   end loop;
 
