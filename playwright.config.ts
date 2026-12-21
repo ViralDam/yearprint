@@ -4,6 +4,9 @@ import { defineConfig, devices } from "@playwright/test";
 // already running) and the Supabase project in .env.local. There's no separate test database: each run plays
 // today's edition as a fresh guest (one anonymous user + one unranked play).
 const PORT = Number(process.env.E2E_PORT ?? 3000);
+// Set E2E_BASE_URL to run the suite against a deployed site (an Amplify
+// preview, say) instead of starting a dev server.
+const BASE_URL = process.env.E2E_BASE_URL?.replace(/\/$/, "");
 
 export default defineConfig({
   testDir: "e2e",
@@ -13,17 +16,19 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: BASE_URL ?? `http://localhost:${PORT}`,
     trace: "retain-on-failure",
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "phone", use: { ...devices["Pixel 7"] }, testMatch: /smoke/ },
   ],
-  webServer: {
-    command: `pnpm dev --port ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: BASE_URL
+    ? undefined
+    : {
+        command: `pnpm dev --port ${PORT}`,
+        url: `http://localhost:${PORT}`,
+        reuseExistingServer: !process.env.CI,
+        timeout: 120_000,
+      },
 });

@@ -36,9 +36,10 @@ jobs:
       - run: pnpm format:check
       - run: pnpm typecheck
       - run: pnpm test
+      # The same build Amplify runs, so a change that breaks the deploy bundle fails here.
       - name: Build
         if: env.NEXT_PUBLIC_SUPABASE_URL != '' && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY != ''
-        run: pnpm build
+        run: pnpm build:amplify
       - name: Build skipped
         if: env.NEXT_PUBLIC_SUPABASE_URL == '' || env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY == ''
         run: echo "::warning::Set the NEXT_PUBLIC_SUPABASE_* repository variables to build in CI."

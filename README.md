@@ -18,6 +18,7 @@ This repository holds the site, the database schema and the game logic. The edit
 - Next.js 16 (App Router, Cache Components, `src/proxy.ts` for session refresh)
 - Tailwind CSS v4: design tokens live in `src/app/globals.css`
 - Supabase: auth, Postgres, storage. The CLI is a dev dependency (`pnpm exec supabase`)
+- AWS Amplify Gen 3 hosting, built with `@aws-amplifygen3/adapter-nextjs` (see [Hosting](#hosting))
 - pnpm and Node LTS
 
 ## Running it yourself
@@ -61,10 +62,12 @@ A fresh database has no editions, so the site shows its "No edition on the stand
 | Script                         | What it does                                                                    |
 | ------------------------------ | ------------------------------------------------------------------------------- |
 | `pnpm dev` / `build` / `start` | Next.js                                                                         |
+| `pnpm build:amplify`           | Production build for Amplify, written to `.amplify/`                            |
 | `pnpm lint` / `typecheck`      | ESLint, TypeScript                                                              |
 | `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                                          |
 | `pnpm test`                    | Unit tests (Vitest) for the game rules                                          |
 | `pnpm test:e2e`                | Playwright end-to-end tests (plays today's edition as a guest on the project)   |
+| `E2E_BASE_URL=… pnpm test:e2e` | The same tests against a deployed site, such as an Amplify preview              |
 | `pnpm db:link`                 | Link a hosted Supabase project                                                  |
 | `pnpm db:push`                 | Apply `supabase/migrations` to the linked project                               |
 | `pnpm db:types`                | Regenerate `src/lib/supabase/database.types.ts`                                 |
@@ -78,14 +81,25 @@ A fresh database has no editions, so the site shows its "No edition on the stand
 
 ## Continuous integration
 
-| Workflow            | When                                        | What it does                                                       |
-| ------------------- | ------------------------------------------- | ------------------------------------------------------------------ |
-| **CI** (`ci.yml`)   | Every pull request and every push to `main` | Lint, format check, typecheck, unit tests, then a production build |
-| **E2E** (`e2e.yml`) | By hand (Actions → E2E → Run workflow)      | The Playwright suite against the live project                      |
+| Workflow            | When                                        | What it does                                                      |
+| ------------------- | ------------------------------------------- | ----------------------------------------------------------------- |
+| **CI** (`ci.yml`)   | Every pull request and every push to `main` | Lint, format check, typecheck, unit tests, then the Amplify build |
+| **E2E** (`e2e.yml`) | By hand (Actions → E2E → Run workflow)      | The Playwright suite against the live project                     |
 
 The build needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` as repository **variables**. Both are public values. Without them (for example on pull requests from forks) CI skips the build step with a warning.
 
-Set `NEXT_PUBLIC_SITE_URL` to the public domain. Share images, the sitemap and `robots.txt` use it for absolute links. On Netlify it falls back to the site's `URL`.
+## Hosting
+
+The site runs on [AWS Amplify Gen 3](https://docs.aws.amazon.com/amplify/latest/userguide/deploy-with-ai-agents.html). `amplify.jsonc` holds the build settings, and `pnpm build:amplify` runs `next build` through Amplify's Next.js adapter, which writes the deployable bundle to `.amplify/`. Pushes to `main` deploy to the `production` environment and pushes to other branches deploy to `preview`.
+
+Each environment needs three variables, set with `aws amplifygen3 var set`. All three are public values:
+
+- `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `NEXT_PUBLIC_SITE_URL`: the site's public address. Share images, the sitemap and `robots.txt` use it for absolute links.
+
+Netlify still serves the old address until the move is finished. Where `NEXT_PUBLIC_SITE_URL` isn't set there, the site falls back to Netlify's `URL`.
+
+The adapter needs two pnpm settings, both in `pnpm-workspace.yaml`: `esbuild` is allowed to run its install script, and `nodeLinker: hoisted` gives a flat `node_modules`, because the adapter can't package the proxy from pnpm's linked store.
 
 ## Contributing and security
 
