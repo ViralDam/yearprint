@@ -61,7 +61,11 @@ test("a guest plays today's edition to the end", async ({ page }) => {
   expect(share).toContain("YEARPRINT #");
   expect(share).not.toMatch(/\b(19|20)\d\d\b/);
   await expect(page.getByText("The real story behind it").first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Create an account to keep it →" })).toBeVisible();
+  // A play on the edition's own day is ranked, so it can join the board after
+  // sign-up; a play of an older edition can only be kept.
+  await expect(
+    page.getByRole("link", { name: /^Create an account (and it joins the board|to keep it) →$/ }),
+  ).toBeVisible();
 
   // Guests don't see the board, only an invitation to create an account.
   await expect(results.getByRole("heading", { name: /leaderboard/i })).toBeVisible();
