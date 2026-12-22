@@ -68,7 +68,7 @@ Both are server-only. Anything that reads them runs at request time, so with Cac
 
 ## Continuous integration
 
-CI (`ci.yml`) runs on every pull request and every push to `main`, and needs no secrets. One job runs lint, the format check, the type check, the unit tests and the Amplify build. The other starts the local backend, applies the migrations to an empty database, and runs the database tests and the Playwright suite.
+CI (`ci.yml`) runs on every pull request and every push to `main`, and needs no secrets. One job checks that a pull request doesn't change an existing migration, then runs lint, the format check, the type check, the unit tests and the Amplify build. The other starts the local backend, applies the migrations to an empty database, runs the database tests, checks that the committed database types match, and runs the Playwright suite.
 
 ## Hosting
 

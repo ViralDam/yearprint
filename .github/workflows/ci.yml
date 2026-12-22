@@ -19,6 +19,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the pull request merged into its base, and that base
+      # Amplify refuses to deploy when a migration it has already applied changes.
+      # The database job can't notice, because its database starts empty.
+      - name: Existing migrations are unchanged
+        if: github.event_name == 'pull_request'
+        run: |
+          changed=$(git diff --name-only --no-renames --diff-filter=a HEAD^1 HEAD -- migrations)
+          if [ -n "$changed" ]; then
+            echo "$changed"
+            echo "::error::Put the change in a new migration instead of editing, renaming or deleting an existing one."
+            exit 1
+          fi
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -58,6 +71,13 @@ jobs:
           timeout 300 sh -c 'until curl -fso /dev/null http://localhost:3000; do sleep 2; done' ||
             { cat /tmp/local-run.log; exit 1; }
       - run: pnpm db:test
+      - name: Database types match the migrations
+        run: |
+          pnpm db:types
+          git diff --exit-code -- src/lib/backend/database.types.ts || {
+            echo "::error::The database types are out of date. Run pnpm db:types and commit the result."
+            exit 1
+          }
       - run: pnpm db:seed
       - run: pnpm test:e2e
       - if: failure()
