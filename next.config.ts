@@ -1,17 +1,15 @@
 import type { NextConfig } from "next";
+import { PHOTO_PATH } from "./src/lib/game/images";
+import { SITE_URL } from "./src/lib/site";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
-    // Edition photos live in Supabase Storage's public edition-images bucket.
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "*.supabase.co",
-        pathname: "/storage/v1/object/public/edition-images/**",
-      },
-    ],
+    // Edition photos, by path locally and by full address when deployed: see
+    // src/lib/game/images.ts.
+    localPatterns: [{ pathname: `${PHOTO_PATH}/**`, search: "" }],
+    remotePatterns: [new URL(`${SITE_URL}${PHOTO_PATH}/**`)],
     qualities: [75],
   },
   turbopack: {

@@ -25,6 +25,22 @@ for (const { path, heading } of PAGES) {
   });
 }
 
+for (const path of ["/", "/play"]) {
+  test(`${path} shows its photos`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole("heading").first()).toBeVisible();
+    const photos = page.locator("img.photo");
+    if (process.env.E2E_BASE_URL) await expect(photos.first()).toBeAttached();
+    else test.skip((await photos.count()) === 0, "the sample edition has no photos");
+    for (const photo of await photos.all()) {
+      await photo.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+        .toBeGreaterThan(0);
+    }
+  });
+}
+
 test("unknown pages get the newspaper 404", async ({ page }) => {
   const res = await page.goto("/no-such-page");
   expect(res?.status()).toBe(404);

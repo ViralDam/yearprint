@@ -24,11 +24,11 @@ async function Edition() {
   const current = await getCurrentEdition();
   if (!current) return <NoEdition />;
   const [initial, viewer, cookieStore] = await Promise.all([
-    getMyPlay(current.payload.edition.id),
+    getMyPlay(current.edition.id),
     getViewer(),
     cookies(),
   ]);
-  // No account yet (no session, or an anonymous guest) and they haven't
+  // No account yet (a new visitor or a guest) and they haven't
   // chosen to play as a guest today: ask before they start reading.
   const showGate =
     (!viewer || viewer.isGuest) &&
@@ -36,8 +36,8 @@ async function Edition() {
   return (
     <>
       <PlayClient
-        edition={current.payload}
-        isToday={current.isToday}
+        edition={current}
+        isToday={current.is_today}
         initial={initial}
         isGuest={!viewer || viewer.isGuest}
       />

@@ -1,5 +1,5 @@
 // Shapes of the JSON returned by the game functions in
-// supabase/migrations/*_game_functions.sql. Item fields that are null in the
+// migrations/*_game.sql. Item fields that are null in the
 // database are omitted (jsonb_strip_nulls), so they are optional here.
 
 export type Slot = "lead" | "rail" | "row" | "bottom" | "front_ad";
@@ -69,6 +69,8 @@ export interface SectionInfo {
 /** get_edition() */
 export interface EditionPayload {
   edition: Edition;
+  /** False when nothing is dated today and this is the newest past edition. */
+  is_today: boolean;
   front: Item[];
   sections: SectionInfo[];
 }
@@ -144,7 +146,7 @@ export interface Leaderboard {
   would_be: number | null;
 }
 
-/** get_my_stats() */
+/** get_stats() */
 export interface PlayerStats {
   played: number;
   wins: number;
@@ -162,7 +164,7 @@ export interface PlayerStats {
 /** How a day looks on the streak strip. Won and lost both count as played. */
 export type StreakDayStatus = "won" | "lost" | "open" | "skipped" | "none";
 
-/** get_my_streak(): days played in a row, with the decay already applied. */
+/** get_streak(): days played in a row, with the decay already applied. */
 export interface PlayerStreak {
   current: number;
   best: number;

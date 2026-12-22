@@ -8,20 +8,21 @@ This repository holds the site, the database schema and the game logic. The edit
 
 ## How it works
 
-- **The server decides everything.** Scoring, guesses and unfolds run in Postgres functions (`supabase/migrations`). The browser never receives the answer, the "why" notes or a section you haven't paid for until the game ends.
-- **Row-level security** lets anonymous visitors read only editions that are published and dated today or earlier, and only their front pages. Answers sit in a table that clients can't read at all.
-- **Edition photos** are served from a public storage bucket that can't be listed, under content-hash names, so you can't guess an image before you've unfolded it.
-- **Accounts are optional.** Guests play with Supabase anonymous sign-in, and their game carries over when they sign up. Ranking on the daily leaderboard needs an account.
+- **The server decides everything.** Scoring, guesses and unfolds run in Postgres functions (`migrations/`). The browser never receives the answer, the "why" notes or a section you haven't paid for until the game ends.
+- **The browser never talks to the database.** Every table sits in a private schema that the Data API doesn't serve, and only the site's own server may call the functions. A future edition or an answer can't be asked for, even with the site's keys.
+- **Edition photos** come from a private bucket through the site, under content-hash names, so you can't guess an image before you've unfolded it.
+- **Accounts are optional.** A guest is a random id in a cookie that scripts can't read, and their games carry over when they sign up or in. Ranking on the daily leaderboard needs an account.
 
 ## Stack
 
-- Next.js 16 (App Router, Cache Components, `src/proxy.ts` for session refresh)
+- Next.js 16 (App Router, Cache Components)
 - Tailwind CSS v4: design tokens live in `src/app/globals.css`
-- Supabase: auth, Postgres, storage. The CLI is a dev dependency (`pnpm exec supabase`)
-- AWS Amplify Gen 3 hosting, built with `@aws-amplifygen3/adapter-nextjs` (see [Hosting](#hosting))
+- AWS Amplify Gen 3: hosting, Postgres and sign-in, all described by `amplify.jsonc` and `migrations/`
 - pnpm and Node LTS
 
 ## Running it yourself
+
+You need Docker and the [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) (a recent v2, with `aws amplifygen3`). You don't need an AWS account: the database and sign-in run on your machine.
 
 1. Install dependencies:
 
@@ -29,77 +30,56 @@ This repository holds the site, the database schema and the game logic. The edit
    pnpm install
    ```
 
-2. Create a Supabase project, then copy the env template and fill in the URL and the **publishable** key:
+2. Start the backend and the site, at http://localhost:3000. This also applies the migrations:
 
    ```bash
-   cp .env.example .env.local
+   aws amplifygen3 local run
    ```
 
-3. Log the CLI in, link your project and apply the schema:
+3. In another terminal, add the sample edition, dated today:
 
    ```bash
-   pnpm exec supabase login
+   pnpm db:seed
    ```
 
-   ```bash
-   pnpm db:link
-   ```
-
-   ```bash
-   pnpm db:push
-   ```
-
-4. Run the dev server at http://localhost:3000:
-
-   ```bash
-   pnpm dev
-   ```
-
-A fresh database has no editions, so the site shows its "No edition on the stands" page. To play, add an edition of your own. The tables are `editions`, `sections`, `items`, `item_reveals` and `edition_answers` (see `supabase/migrations/20261110000000_game_schema.sql`), and `supabase/tests/game_functions.sql` shows a minimal set of fixtures.
+Without an edition the site shows its "No edition on the stands" page. To write your own, look at `seed.sql`: an edition is one row in `game.editions`, its answer, its sections and their items. Password emails go to the mail catcher whose address `aws amplifygen3 local run` prints. To start over with an empty database, use `aws amplifygen3 local destroy`, not `local reset`, which only clears the `public` schema.
 
 ## Scripts
 
-| Script                         | What it does                                                                    |
-| ------------------------------ | ------------------------------------------------------------------------------- |
-| `pnpm dev` / `build` / `start` | Next.js                                                                         |
-| `pnpm build:amplify`           | Production build for Amplify, written to `.amplify/`                            |
-| `pnpm lint` / `typecheck`      | ESLint, TypeScript                                                              |
-| `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                                          |
-| `pnpm test`                    | Unit tests (Vitest) for the game rules                                          |
-| `pnpm test:e2e`                | Playwright end-to-end tests (plays today's edition as a guest on the project)   |
-| `E2E_BASE_URL=… pnpm test:e2e` | The same tests against a deployed site, such as an Amplify preview              |
-| `pnpm db:link`                 | Link a hosted Supabase project                                                  |
-| `pnpm db:push`                 | Apply `supabase/migrations` to the linked project                               |
-| `pnpm db:types`                | Regenerate `src/lib/supabase/database.types.ts`                                 |
-| `pnpm db:test`                 | Database tests on the linked project, each in a transaction that is rolled back |
+| Script                         | What it does                                                              |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| `aws amplifygen3 local run`    | The backend and the dev server, on your machine                           |
+| `pnpm build:amplify`           | Production build for Amplify, written to `.amplify/`                      |
+| `pnpm lint` / `typecheck`      | ESLint, TypeScript                                                        |
+| `pnpm format` / `format:check` | Prettier (with Tailwind class sorting)                                    |
+| `pnpm test`                    | Unit tests (Vitest) for the game rules                                    |
+| `pnpm test:e2e`                | Playwright end-to-end tests against the local site and its sample edition |
+| `E2E_BASE_URL=… pnpm test:e2e` | The same tests against a deployed site, such as an Amplify preview        |
+| `pnpm db:seed`                 | Add the sample edition to the local database, or move it to today         |
+| `pnpm db:test`                 | Database tests (`tests/db`), each in a transaction that is rolled back    |
+| `pnpm db:types`                | Regenerate `src/lib/backend/database.types.ts` after a migration          |
 
-## Supabase clients
+## Talking to the backend
 
-- `@/lib/supabase/client`: Client Components
-- `@/lib/supabase/server`: Server Components, Server Actions, Route Handlers. It reads cookies, so with Cache Components it must render inside `<Suspense>`.
-- `src/proxy.ts`: refreshes the auth session on every request. It no-ops in development until `.env.local` exists.
+- `@/lib/backend/client`: the database's API, called as the site's server. Every function about a player takes a player id. Get it from `getPlayer()` in `@/lib/auth/player`, never from the browser.
+- `@/lib/backend/session`: signing up, in and out, and password resets. The session cookie is set by our server, on our domain.
+
+Both are server-only. Anything that reads them runs at request time, so with Cache Components it must render inside `<Suspense>`.
 
 ## Continuous integration
 
-| Workflow            | When                                        | What it does                                                      |
-| ------------------- | ------------------------------------------- | ----------------------------------------------------------------- |
-| **CI** (`ci.yml`)   | Every pull request and every push to `main` | Lint, format check, typecheck, unit tests, then the Amplify build |
-| **E2E** (`e2e.yml`) | By hand (Actions → E2E → Run workflow)      | The Playwright suite against the live project                     |
-
-The build needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` as repository **variables**. Both are public values. Without them (for example on pull requests from forks) CI skips the build step with a warning.
+CI (`ci.yml`) runs on every pull request and every push to `main`, and needs no secrets. One job runs lint, the format check, the type check, the unit tests and the Amplify build. The other starts the local backend, applies the migrations to an empty database, and runs the database tests and the Playwright suite.
 
 ## Hosting
 
-The site runs on [AWS Amplify Gen 3](https://docs.aws.amazon.com/amplify/latest/userguide/deploy-with-ai-agents.html). `amplify.jsonc` holds the build settings, and `pnpm build:amplify` runs `next build` through Amplify's Next.js adapter, which writes the deployable bundle to `.amplify/`. Pushes to `main` deploy to the `production` environment and pushes to other branches deploy to `preview`.
+The site runs on [AWS Amplify Gen 3](https://docs.aws.amazon.com/amplify/latest/userguide/deploy-with-ai-agents.html). Pushes to `main` deploy to the `production` environment and pull requests deploy to `preview`. Each environment has its own database and accounts. A deployment applies new files in `migrations/`, then builds the site with `pnpm build:amplify`, which runs `next build` through Amplify's Next.js adapter and writes the deployable bundle to `.amplify/`.
 
-Each environment needs three variables, set with `aws amplifygen3 var set`. All three are public values:
+Amplify gives each deployment its backend's address. The rest is set once per environment:
 
-- `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- `NEXT_PUBLIC_SITE_URL`: the site's public address. Share images, the sitemap and `robots.txt` use it for absolute links.
+- `NEXT_PUBLIC_SITE_URL` (`aws amplifygen3 var set`): the site's public address. Share images, the sitemap, `robots.txt` and password emails use it for absolute links, and Amplify's image optimizer fetches the edition photos from it, so it must be reachable without signing in.
+- An S3 bucket with the edition photos (`aws amplifygen3 integration connect s3`), which sets `BUCKET_NAME` and `BUCKET_REGION`.
 
-Netlify still serves the old address until the move is finished. Where `NEXT_PUBLIC_SITE_URL` isn't set there, the site falls back to Netlify's `URL`.
-
-The adapter needs two pnpm settings, both in `pnpm-workspace.yaml`: `esbuild` is allowed to run its install script, and `nodeLinker: hoisted` gives a flat `node_modules`, because the adapter can't package the proxy from pnpm's linked store.
+The adapter needs two pnpm settings, both in `pnpm-workspace.yaml`: `esbuild` is allowed to run its install script, and `nodeLinker: hoisted` gives a flat `node_modules`, because the adapter can't be sure to package every dependency from pnpm's linked store.
 
 ## Contributing and security
 

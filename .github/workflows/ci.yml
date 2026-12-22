@@ -1,9 +1,5 @@
-# Checks every pull request and every push to main.
-#
-# The build prerenders pages from Supabase, so it needs the two public
-# values as repository *variables* (Settings → Secrets and variables →
-# Actions → Variables): NEXT_PUBLIC_SUPABASE_URL and
-# NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY. Without them the build step is skipped.
+# Checks every pull request, forks included, and every push to main. Nothing here
+# needs a secret or touches a deployed backend.
 name: CI
 
 on:
@@ -21,9 +17,6 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    env:
-      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -37,9 +30,41 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       # The same build Amplify runs, so a change that breaks the deploy bundle fails here.
-      - name: Build
-        if: env.NEXT_PUBLIC_SUPABASE_URL != '' && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY != ''
-        run: pnpm build:amplify
-      - name: Build skipped
-        if: env.NEXT_PUBLIC_SUPABASE_URL == '' || env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY == ''
-        run: echo "::warning::Set the NEXT_PUBLIC_SUPABASE_* repository variables to build in CI."
+      - run: pnpm build:amplify
+
+  # The migrations on an empty database, the database tests, then the site played
+  # in a browser, all against Amplify's local backend and the sample edition.
+  database-and-e2e:
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: us-east-1 # only so the CLI has one: the local backend needs no AWS account
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Install the AWS CLI
+        run: |
+          curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscli.zip
+          unzip -q /tmp/awscli.zip -d /tmp
+          sudo /tmp/aws/install --update
+      - name: Start the local backend and the site
+        run: |
+          nohup aws amplifygen3 local run > /tmp/local-run.log 2>&1 &
+          timeout 300 sh -c 'until curl -fso /dev/null http://localhost:3000; do sleep 2; done' ||
+            { cat /tmp/local-run.log; exit 1; }
+      - run: pnpm db:test
+      - run: pnpm db:seed
+      - run: pnpm test:e2e
+      - if: failure()
+        run: cat /tmp/local-run.log
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7

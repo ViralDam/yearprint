@@ -1,12 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// End-to-end tests run against the dev server on port 3000 (reused if it is
-// already running) and the Supabase project in .env.local. There's no separate test database: each run plays
-// today's edition as a fresh guest (one anonymous user + one unranked play).
-const PORT = Number(process.env.E2E_PORT ?? 3000);
-// Set E2E_BASE_URL to run the suite against a deployed site (an Amplify
-// preview, say) instead of starting a dev server.
+// End-to-end tests. By default they run against the local backend and site
+// (`aws amplifygen3 local run`, started here if it isn't running) with the sample
+// edition from seed.sql. Set E2E_BASE_URL to run them against a deployed site, an
+// Amplify preview say: each run then plays the current edition as a new guest.
 const BASE_URL = process.env.E2E_BASE_URL?.replace(/\/$/, "");
+const LOCAL_URL = "http://localhost:3000";
 
 export default defineConfig({
   testDir: "e2e",
@@ -16,7 +15,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
-    baseURL: BASE_URL ?? `http://localhost:${PORT}`,
+    baseURL: BASE_URL ?? LOCAL_URL,
     trace: "retain-on-failure",
   },
   projects: [
@@ -26,9 +25,9 @@ export default defineConfig({
   webServer: BASE_URL
     ? undefined
     : {
-        command: `pnpm dev --port ${PORT}`,
-        url: `http://localhost:${PORT}`,
-        reuseExistingServer: !process.env.CI,
-        timeout: 120_000,
+        command: "aws amplifygen3 local run",
+        url: LOCAL_URL,
+        reuseExistingServer: true,
+        timeout: 300_000,
       },
 });

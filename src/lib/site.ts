@@ -1,13 +1,12 @@
 /**
  * The site's public origin, for absolute URLs in metadata, the sitemap and
- * share images. Set NEXT_PUBLIC_SITE_URL to the real domain; Netlify also
- * provides URL at build time.
+ * share images, and for the link in password emails. Set NEXT_PUBLIC_SITE_URL
+ * to the real domain on every deployed environment.
  */
-export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  process.env.URL ??
-  "http://localhost:3000"
-).replace(/\/$/, "");
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(
+  /\/$/,
+  "",
+);
 
 export const SITE_NAME = "Yearprint";
 export const SITE_DESCRIPTION =

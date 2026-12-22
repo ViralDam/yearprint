@@ -31,7 +31,7 @@ const STEPS = [
 
 /** Step 2, written for the current edition's actual sections. */
 async function UnfoldBlurb() {
-  const sections = (await getCurrentEdition())?.payload.sections ?? [];
+  const sections = (await getCurrentEdition())?.sections ?? [];
   if (sections.length === 0) return UNFOLD_FALLBACK;
   return `${capitalize(countNoun(sections.length, "inside section"))} — ${listNames(
     sections.map((s) => s.name),
@@ -90,8 +90,8 @@ export default function Home() {
 /** A teaser of the current edition's lead story, date torn off. */
 async function MiniPaper() {
   const current = await getCurrentEdition();
-  const edition = current?.payload.edition;
-  const lead = current?.payload.front.find((i) => i.slot === "lead");
+  const edition = current?.edition;
+  const lead = current?.front.find((i) => i.slot === "lead");
   if (!edition || !lead) return null;
 
   return (
