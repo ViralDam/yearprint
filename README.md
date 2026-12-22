@@ -76,7 +76,7 @@ The site runs on [AWS Amplify Gen 3](https://docs.aws.amazon.com/amplify/latest/
 
 Amplify gives each deployment its backend's address. The rest is set once per environment:
 
-- `NEXT_PUBLIC_SITE_URL` (`aws amplifygen3 var set`): the site's public address. Share images, the sitemap, `robots.txt` and password emails use it for absolute links.
+- `NEXT_PUBLIC_SITE_URL` (`aws amplifygen3 var set`): the site's public address. Share images, the sitemap, `robots.txt` and password emails use it for absolute links, and Amplify's image optimizer fetches the edition photos from it, so it must be reachable without signing in.
 - An S3 bucket with the edition photos (`aws amplifygen3 integration connect s3`), which sets `BUCKET_NAME` and `BUCKET_REGION`.
 
 The adapter needs two pnpm settings, both in `pnpm-workspace.yaml`: `esbuild` is allowed to run its install script, and `nodeLinker: hoisted` gives a flat `node_modules`, because the adapter can't be sure to package every dependency from pnpm's linked store.
